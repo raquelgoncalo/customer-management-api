@@ -2,162 +2,79 @@
 
 <img width="1920" height="2008" alt="image" src="https://github.com/user-attachments/assets/48b35f3a-0403-4054-8260-29051bacabfc" />
 
-API REST para gerenciamento de clientes, desenvolvida com Python e FastAPI, com persistência em PostgreSQL e autenticação baseada em JWT.
+Desenvolvi esta API REST para praticar um fluxo completo de backend: cadastrar um usuário, fazer login e gerenciar clientes em um banco PostgreSQL. Usei FastAPI para criar as rotas e o Swagger para mostrar como testar cada operação.
 
-O projeto implementa operações CRUD de clientes, cadastro e autenticação de usuários, proteção de endpoints e armazenamento seguro de senhas com Argon2.
+## O que a API faz
 
-## Funcionalidades
+- Cadastra usuários e autentica o login com JWT.
+- Usa Argon2 para gerar o hash das senhas.
+- Permite cadastrar, listar, consultar, atualizar e excluir clientes após o login.
+- Valida os dados com Pydantic e retorna conflito quando encontra um e-mail já cadastrado na mesma tabela.
+- Salva os dados no PostgreSQL com SQLAlchemy.
 
-- Cadastro de usuários
-- Login com geração de token JWT
-- Proteção das rotas de clientes
-- Criação de clientes
-- Listagem de clientes
-- Consulta de cliente por ID
-- Atualização de clientes
-- Exclusão de clientes
-- Validação de dados com Pydantic
-- Verificação de e-mail duplicado
-- Hash seguro de senhas com Argon2
-- Persistência de dados em PostgreSQL
+Nesta versão, os clientes ficam em uma base compartilhada entre os usuários autenticados. Estou planejando vincular cada cliente à conta que o cadastrou. Para demonstrar o projeto, use dados fictícios.
 
-## Tecnologias
+## Como rodar no Windows
 
-- Python
-- FastAPI
-- SQLAlchemy
-- PostgreSQL
-- Neon
-- Pydantic
-- PyJWT
-- pwdlib / Argon2
-- Uvicorn
+Você precisa de Git, Python e um banco PostgreSQL para desenvolvimento. Prepare um banco vazio ao qual seu usuário tenha permissão de criação de tabelas.
 
-## Endpoints
-
-### Autenticação
-
-| Método | Endpoint | Descrição |
-| --- | --- | --- |
-| POST | `/auth/register` | Cadastra um usuário |
-| POST | `/auth/login` | Autentica o usuário e gera um JWT |
-
-### Clientes
-
-As rotas de clientes exigem autenticação via Bearer Token.
-
-| Método | Endpoint | Descrição |
-| --- | --- | --- |
-| GET | `/customers` | Lista os clientes |
-| POST | `/customers` | Cadastra um cliente |
-| GET | `/customers/{customer_id}` | Busca um cliente por ID |
-| PUT | `/customers/{customer_id}` | Atualiza um cliente |
-| DELETE | `/customers/{customer_id}` | Exclui um cliente |
-
-### Health Check
-
-| Método | Endpoint | Descrição |
-| --- | --- | --- |
-| GET | `/` | Verifica se a API está online |
-
-## Estrutura do projeto
-
-```text
-customer-management-api/
-├── app/
-│   ├── models/
-│   ├── routes/
-│   ├── schemas/
-│   ├── security/
-│   ├── services/
-│   └── database.py
-├── .env.example
-├── .gitignore
-├── main.py
-├── README.md
-└── requirements.txt
-```
-
-## Como executar localmente
-
-### 1. Clone o repositório
-
-```bash
-git clone https://github.com/raquelgoncalo/customer-management-api.git
-cd customer-management-api
-```
-
-### 2. Crie o ambiente virtual
-
-```bash
-python -m venv .venv
-```
-
-No Windows:
+### 1. Baixe o projeto e instale as dependências
 
 ```powershell
-.venv\Scripts\Activate.ps1
+git clone https://github.com/raquelgoncalo/customer-management-api.git
+cd customer-management-api
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 3. Instale as dependências
+Usei o caminho do Python da própria `.venv` nos comandos para poder rodar pelo PowerShell sem precisar ativar o ambiente virtual.
 
-```bash
-pip install -r requirements.txt
+### 2. Configure o ambiente
+
+```powershell
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-### 4. Configure as variáveis de ambiente
+Abra o `.env`, preencha a conexão do seu banco em `DATABASE_URL` e cole a chave gerada em `JWT_SECRET_KEY`. O modelo da configuração está no [arquivo de exemplo](.env.example). Deixe o `.env` apenas no seu ambiente.
 
-Crie um arquivo `.env` na raiz do projeto utilizando `.env.example` como referência:
+### 3. Crie as tabelas e inicie a API
 
-```env
-DATABASE_URL=postgresql+psycopg://usuario:senha@host:5432/banco
-JWT_SECRET_KEY=sua_chave_secreta
-JWT_ALGORITHM=HS256
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
+Para um banco vazio, crie as tabelas com os modelos do projeto antes de iniciar a API.
+
+```powershell
+.\.venv\Scripts\python.exe -c "import main; from app.database import Base, engine; Base.metadata.create_all(engine)"
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
-Nunca publique o arquivo `.env` ou credenciais reais.
+Abra o [Swagger local](http://127.0.0.1:8000/docs). Se quiser consultar a demonstração publicada no projeto, use o [Swagger no Render](https://customer-management-api-9yft.onrender.com/docs).
 
-### 5. Execute a aplicação
+## Como testar no Swagger
 
-```bash
-uvicorn main:app --reload
-```
+1. Abra `POST /auth/register` e cadastre um usuário fictício com `name`, `email` e `password`.
+2. No `POST /auth/login`, envie o e-mail e a senha e copie o `access_token` da resposta.
+3. Clique em **Authorize** e cole somente o token. O Swagger monta o cabeçalho Bearer.
+4. Use `POST /customers` para cadastrar um cliente fictício. Depois, use `GET /customers` para ver a lista.
+5. Use o `id` retornado para consultar, editar ou excluir o cliente de teste.
 
-A documentação interativa estará disponível em:
+## Rotas
 
-```text
-http://127.0.0.1:8000/docs
-```
+| Método | Caminho | Bearer | Sucesso |
+| --- | --- | --- | --- |
+| GET | `/` | — | `200` |
+| POST | `/auth/register` | — | `201` |
+| POST | `/auth/login` | — | `200` |
+| POST | `/customers` | Sim | `201` |
+| GET | `/customers` | Sim | `200` |
+| GET | `/customers/{customer_id}` | Sim | `200` |
+| PUT | `/customers/{customer_id}` | Sim | `200` |
+| DELETE | `/customers/{customer_id}` | Sim | `204` |
 
-## Autenticação
+## Documentação do projeto
 
-Após realizar o login em `/auth/login`, a API retorna um `access_token`.
+- [Documentação técnica](docs/DOCUMENTACAO_TECNICA.md) — organização do código, tabelas, exemplos e roteiro de testes.
+- [Checklist de melhorias](docs/CHECKLIST_MELHORIAS.md) — o que identifiquei para corrigir e em que ordem pretendo fazer.
 
-Esse token deve ser enviado como Bearer Token para acessar os endpoints protegidos de clientes.
+Desenvolvido por [Raquel Gonçalo](https://github.com/raquelgoncalo).
 
-Exemplo:
-
-```text
-Authorization: Bearer <access_token>
-```
-
-## Segurança
-
-- Senhas não são armazenadas em texto puro.
-- O hash das senhas utiliza Argon2.
-- As rotas de clientes exigem autenticação.
-- Tokens JWT possuem tempo de expiração.
-- Credenciais e chaves são carregadas por variáveis de ambiente.
-- O arquivo `.env` é ignorado pelo Git.
-
-## Documentação
-
-O FastAPI gera automaticamente documentação interativa através do Swagger UI em `/docs`.
-
-## Status
-
-Projeto funcional desenvolvido para demonstração de uma API REST com autenticação, banco de dados relacional e operações CRUD.
-
-<a href="https://customer-management-api-9yft.onrender.com/docs">Live Preview</a>
-========
+[Acessar a demonstração no Swagger](https://customer-management-api-9yft.onrender.com/docs)
